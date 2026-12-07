@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ICLR 2027 评审查询</title>
+<body style="font:16px system-ui;margin:1rem"><p id="status" role="status">正在加载 ICLR 评审数据…</p>
+<script>
+const config = {"page": ["full-review-index.html.0.gz", "full-review-index.html.1.gz", "full-review-index.html.2.gz", "full-review-index.html.3.gz", "full-review-index.html.4.gz", "full-review-index.html.5.gz", "full-review-index.html.6.gz", "full-review-index.html.7.gz", "full-review-index.html.8.gz", "full-review-index.html.9.gz", "full-review-index.html.10.gz", "full-review-index.html.11.gz", "full-review-index.html.12.gz", "full-review-index.html.13.gz", "full-review-index.html.14.gz", "full-review-index.html.15.gz", "full-review-index.html.16.gz", "full-review-index.html.17.gz", "full-review-index.html.18.gz", "full-review-index.html.19.gz", "full-review-index.html.20.gz", "full-review-index.html.21.gz", "full-review-index.html.22.gz", "full-review-index.html.23.gz", "full-review-index.html.24.gz", "full-review-index.html.25.gz", "full-review-index.html.26.gz", "full-review-index.html.27.gz", "full-review-index.html.28.gz", "full-review-index.html.29.gz", "full-review-index.html.30.gz", "full-review-index.html.31.gz", "full-review-index.html.32.gz", "full-review-index.html.33.gz", "full-review-index.html.34.gz", "full-review-index.html.35.gz", "full-review-index.html.36.gz", "full-review-index.html.37.gz", "full-review-index.html.38.gz", "full-review-index.html.39.gz"], "scripts": {}};
+async function load(parts, type) {
+  const chunks = await Promise.all(parts.map(async part => {
+    const response = await fetch(part);
+    if (!response.ok) throw new Error(part);
+    return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).blob();
+  }));
+  return new Blob(chunks, {type});
+}
+(async () => {
+  const [page, scripts] = await Promise.all([
+    load(config.page, 'text/html'),
+    Promise.all(Object.entries(config.scripts).map(async ([name, parts]) =>
+      [name, URL.createObjectURL(await load(parts, 'text/javascript'))]))
+  ]);
+  let html = await page.text();
+  for (const [name, url] of scripts) html = html.replace('src="' + name + '"', 'src="' + url + '"');
+  document.open();
+  document.write(html);
+  document.close();
+})().catch(error => {
+  console.error(error);
+  document.getElementById('status').textContent = '评审数据加载失败，请刷新重试。';
+});
+</script></body></html>

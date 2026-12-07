@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ICLR 2027 评审查询</title>
+<body style="font:16px system-ui;margin:1rem"><p id="status" role="status">正在加载 ICLR 评审数据…</p>
+<script>
+const config = {"page": ["index.html.0.gz", "index.html.1.gz", "index.html.2.gz", "index.html.3.gz", "index.html.4.gz", "index.html.5.gz", "index.html.6.gz", "index.html.7.gz", "index.html.8.gz", "index.html.9.gz", "index.html.10.gz", "index.html.11.gz", "index.html.12.gz", "index.html.13.gz", "index.html.14.gz"], "scripts": {"review_semantic_categories.local.js": ["review_semantic_categories.local.js.0.gz", "review_semantic_categories.local.js.1.gz", "review_semantic_categories.local.js.2.gz", "review_semantic_categories.local.js.3.gz", "review_semantic_categories.local.js.4.gz"], "openreview_abstracts.local.js": ["openreview_abstracts.local.js.0.gz", "openreview_abstracts.local.js.1.gz", "openreview_abstracts.local.js.2.gz", "openreview_abstracts.local.js.3.gz"]}};
+async function load(parts, type) {
+  const chunks = await Promise.all(parts.map(async part => {
+    const response = await fetch(part);
+    if (!response.ok) throw new Error(part);
+    return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).blob();
+  }));
+  return new Blob(chunks, {type});
+}
+(async () => {
+  const [page, scripts] = await Promise.all([
+    load(config.page, 'text/html'),
+    Promise.all(Object.entries(config.scripts).map(async ([name, parts]) =>
+      [name, URL.createObjectURL(await load(parts, 'text/javascript'))]))
+  ]);
+  let html = (await page.text()).replaceAll("review_full_semantic/index.html", "full-review.html");
+  for (const [name, url] of scripts) html = html.replace('src="' + name + '"', 'src="' + url + '"');
+  document.open();
+  document.write(html);
+  document.close();
+})().catch(error => {
+  console.error(error);
+  document.getElementById('status').textContent = '评审数据加载失败，请刷新重试。';
+});
+</script></body></html>
