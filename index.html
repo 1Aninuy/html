@@ -1,30 +1,87 @@
 <!doctype html>
-<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ICLR 2027 评审查询</title>
-<body style="font:16px system-ui;margin:1rem"><p id="status" role="status">正在加载 ICLR 评审数据…</p>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f0f5f3;color:#162d28;font:16px/1.55 system-ui,sans-serif}
+main{margin:auto;max-width:850px;padding:clamp(16px,4vw,40px)}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(1.5rem,4vw,2rem);margin:0}a{color:#07624e}
+form{display:grid;gap:6px;margin:22px 0 12px}
+input,button{font:inherit;border:1px solid #849e96;border-radius:7px;min-height:44px}
+input{padding:8px 12px;background:white;color:inherit;width:100%}
+button{padding:5px 16px;background:white;color:inherit;cursor:pointer}button:disabled{opacity:.5;cursor:default}
+ul{list-style:none;padding:0;margin:0;background:white;border-radius:10px}
+li{padding:12px 15px;border-bottom:1px solid #dce8e4;overflow-wrap:anywhere}
+.score{font-size:.9rem;margin:4px 0 0;color:#3d5550}#status{min-height:1.6em;margin:10px 0;color:#415a54}
+nav{display:flex;justify-content:space-between;align-items:center;padding-top:12px;gap:8px}
+</style>
+</head>
+<body>
+<main>
+<header><h1>ICLR 2027 评审查询</h1><a href="dashboard.html">打开完整版</a></header>
+<form id="search"><label for="query">搜索论文标题或 OpenReview ID</label><input id="query" type="search" autocomplete="off" disabled></form>
+<p id="status" role="status">正在加载最新评分…</p>
+<ul id="results" aria-label="论文"></ul>
+<nav id="pagination" aria-label="分页" hidden><button id="previous">上一页</button><span id="pageNumber"></span><button id="next">下一页</button></nav>
+</main>
 <script>
-const config = {"page": ["index.html.0.gz", "index.html.1.gz", "index.html.2.gz", "index.html.3.gz", "index.html.4.gz", "index.html.5.gz", "index.html.6.gz", "index.html.7.gz", "index.html.8.gz", "index.html.9.gz", "index.html.10.gz", "index.html.11.gz", "index.html.12.gz", "index.html.13.gz", "index.html.14.gz"], "scripts": {"review_semantic_categories.local.js": ["review_semantic_categories.local.js.0.gz", "review_semantic_categories.local.js.1.gz", "review_semantic_categories.local.js.2.gz", "review_semantic_categories.local.js.3.gz", "review_semantic_categories.local.js.4.gz"], "openreview_abstracts.local.js": ["openreview_abstracts.local.js.0.gz", "openreview_abstracts.local.js.1.gz", "openreview_abstracts.local.js.2.gz", "openreview_abstracts.local.js.3.gz"]}};
-async function load(parts, type) {
-  const chunks = await Promise.all(parts.map(async part => {
-    const response = await fetch(part);
-    if (!response.ok) throw new Error(part);
-    return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).blob();
-  }));
-  return new Blob(chunks, {type});
+const status = document.getElementById('status');
+const query = document.getElementById('query');
+const results = document.getElementById('results');
+const pagination = document.getElementById('pagination');
+const previous = document.getElementById('previous');
+const next = document.getElementById('next');
+const number = document.getElementById('pageNumber');
+const pageSize = 20;
+let rows = [];
+let matches = [];
+let current = 0;
+
+function render() {
+  const pages = Math.ceil(matches.length / pageSize);
+  const items = matches.slice(current * pageSize, (current + 1) * pageSize).map(([id, title, scores, mean]) => {
+    const item = document.createElement('li');
+    const link = document.createElement('a');
+    link.href = 'https://openreview.net/forum?id=' + encodeURIComponent(id);
+    link.textContent = title;
+    const details = document.createElement('p');
+    details.className = 'score';
+    const ratings = Array.isArray(scores) ? scores.join(' / ') : scores;
+    details.textContent = ratings ? '平均分 ' + (mean ?? '—') + ' · 评分 ' + ratings : '暂无评分';
+    item.append(link, details);
+    return item;
+  });
+  results.replaceChildren(...items);
+  status.textContent = matches.length.toLocaleString('zh-CN') + ' 篇论文 · 2026-12-06 20:00:05（北京时间）';
+  pagination.hidden = pages < 2;
+  previous.disabled = current === 0;
+  next.disabled = current + 1 >= pages;
+  number.textContent = (current + 1) + ' / ' + pages;
 }
+function search() {
+  const value = query.value.trim().toLowerCase();
+  matches = value ? rows.filter(([id,title]) => title.toLowerCase().includes(value) || id.toLowerCase().includes(value)) : rows;
+  current = 0;
+  render();
+}
+document.getElementById('search').addEventListener('submit', event => { event.preventDefault(); search(); });
+query.addEventListener('input', search);
+previous.addEventListener('click', () => { current--; render(); });
+next.addEventListener('click', () => { current++; render(); });
+
 (async () => {
-  const [page, scripts] = await Promise.all([
-    load(config.page, 'text/html'),
-    Promise.all(Object.entries(config.scripts).map(async ([name, parts]) =>
-      [name, URL.createObjectURL(await load(parts, 'text/javascript'))]))
-  ]);
-  let html = (await page.text()).replaceAll("review_full_semantic/index.html", "full-review.html");
-  for (const [name, url] of scripts) html = html.replace('src="' + name + '"', 'src="' + url + '"');
-  document.open();
-  document.write(html);
-  document.close();
-})().catch(error => {
-  console.error(error);
-  document.getElementById('status').textContent = '评审数据加载失败，请刷新重试。';
+  const response = await fetch('papers-quick.json.gz');
+  if (!response.ok) throw new Error('HTTP ' + response.status);
+  const data = response.body.pipeThrough(new DecompressionStream('gzip'));
+  rows = await new Response(data).json();
+  query.disabled = false;
+  search();
+})().catch(() => {
+  status.textContent = '评分加载失败。请刷新页面重试，或打开完整版。';
 });
-</script></body></html>
+</script>
+</body>
+</html>
